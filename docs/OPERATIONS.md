@@ -102,6 +102,7 @@ Runbooks are maintained in the internal wiki under "Operations Runbooks."
 
 Key runbooks:
 
+- **Build Diagnostics**: See [`BUILD_DIAGNOSTICS.md`](BUILD_DIAGNOSTICS.md) for interpreting `build.py` JSON metadata, failed module markers, and non-zero build exits.
 - **Service Recovery**: Steps to restart and verify a failed service
 - **Database Failover**: Steps to promote a replica to primary
 - **Data Recovery**: Steps to restore from backup

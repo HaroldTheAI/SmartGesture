@@ -480,6 +480,21 @@ def run_cmd(cmd: list[str], **kwargs) -> tuple[bool, str]:
         return False, str(e)
 
 
+def failed_module_names(results: list[tuple[str, bool, float, str, Optional[str]]]) -> list[str]:
+    """Return failed module names in build order for summaries and diagnostics."""
+    return [name for name, success, _, _, _ in results if not success]
+
+
+def passed_module_names(results: list[tuple[str, bool, float, str, Optional[str]]]) -> list[str]:
+    """Return passed module names in build order for summaries and diagnostics."""
+    return [name for name, success, _, _, _ in results if success]
+
+
+def module_status(success: bool) -> str:
+    """Use explicit machine-readable diagnostic status values."""
+    return "passed" if success else "failed"
+
+
 def collect_system_info() -> str:
     lines = [
         "Tent of Trials - System Diagnostic Snapshot",
@@ -542,9 +557,12 @@ def build_diagnostic_report(
     if logd_relpaths and len(logd_relpaths) > 1:
         decrypt_target = str((DIAGNOSTIC_DIR / f"build-{commit_id}.logd").relative_to(ROOT))
 
+    failed_names = failed_module_names(results)
+    passed_names = passed_module_names(results)
     report = {
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "commit": commit_id,
+        "overall_status": "failed" if failed_names else "passed",
         "diagnostic_logd": diagnostic_logd,
         "diagnostic_logd_error": logd_error,
         "message_blocker": message_blocker,
@@ -556,12 +574,16 @@ def build_diagnostic_report(
             if decrypt_target and password else None
         ),
         "total_modules": len(results),
-        "passed": sum(1 for _, s, _, _, _ in results if s),
-        "failed": sum(1 for _, s, _, _, _ in results if not s),
+        "passed": len(passed_names),
+        "failed": len(failed_names),
+        "passed_modules": passed_names,
+        "failed_modules": failed_names,
         "modules": [
             {
                 "name": name,
-                "status": "PASS" if success else "FAIL",
+                "status": module_status(success),
+                "legacy_status": "PASS" if success else "FAIL",
+                "success": success,
                 "elapsed_seconds": round(elapsed, 3),
                 "artifact": binary,
                 "output": output,
@@ -678,9 +700,11 @@ def generate_logd(
             "Tent of Trials - Build Summary",
             "=" * 50,
             f"generated_at: {datetime.datetime.now(datetime.timezone.utc).isoformat()}",
+            f"overall_status: {'failed' if failed_module_names(results) else 'passed'}",
             f"total_modules: {len(results)}",
             f"passed: {sum(1 for _, s, _, _, _ in results if s)}",
             f"failed: {sum(1 for _, s, _, _, _ in results if not s)}",
+            f"failed_modules: {', '.join(failed_module_names(results)) if failed_module_names(results) else 'none'}",
             "",
             "module results:",
         ]
@@ -814,6 +838,9 @@ def print_summary(results: list[tuple[str, bool, float, str, Optional[str]]]):
           f"{color(str(passed) + ' passed', Colors.GREEN)}, "
           f"{color(str(failed) + ' failed', Colors.RED)}, "
           f"{total_time:.1f}s total")
+    failed_names = failed_module_names(results)
+    if failed_names:
+        print(f"  {color('Failed modules:', Colors.RED)} {', '.join(failed_names)}")
 
 def main():
     parser = argparse.ArgumentParser(
